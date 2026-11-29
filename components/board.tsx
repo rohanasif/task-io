@@ -25,6 +25,7 @@ export default function Board() {
   const [cards, setCards] = useState<CardType[]>([])
   const [activeCard, setActiveCard] = useState<CardType | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -40,15 +41,26 @@ export default function Board() {
 
   const fetchData = async () => {
     try {
+      setError(null)
       const [listsRes, cardsRes] = await Promise.all([fetch("/api/lists"), fetch("/api/cards")])
 
       const listsData = await listsRes.json()
       const cardsData = await cardsRes.json()
 
+      if (!listsRes.ok || !Array.isArray(listsData)) {
+        throw new Error(listsData?.error || "Failed to load lists")
+      }
+      if (!cardsRes.ok || !Array.isArray(cardsData)) {
+        throw new Error(cardsData?.error || "Failed to load cards")
+      }
+
       setLists(listsData)
       setCards(cardsData)
-    } catch (error) {
-      console.error("Error fetching data:", error)
+    } catch (err) {
+      console.error("Error fetching data:", err)
+      setLists([])
+      setCards([])
+      setError(err instanceof Error ? err.message : "Failed to load board data")
     } finally {
       setLoading(false)
     }
@@ -189,6 +201,28 @@ export default function Board() {
 
   if (loading) {
     return <div className="text-white text-center">Loading...</div>
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-lg rounded-lg border border-red-400/40 bg-red-950/40 p-6 text-center text-white">
+        <p className="text-lg font-medium">Couldn&apos;t load the board</p>
+        <p className="mt-2 text-sm text-red-100/80">{error}</p>
+        <p className="mt-3 text-xs text-red-100/60">
+          Check that <code className="rounded bg-black/30 px-1">MONGODB_URI</code> is set in Vercel and MongoDB Atlas allows connections from anywhere (or Vercel IPs).
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true)
+            fetchData()
+          }}
+          className="mt-4 rounded bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20"
+        >
+          Retry
+        </button>
+      </div>
+    )
   }
 
   return (

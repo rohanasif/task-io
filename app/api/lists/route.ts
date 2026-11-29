@@ -11,7 +11,8 @@ export async function GET() {
     return NextResponse.json(lists)
   } catch (error) {
     console.error("Error fetching lists:", error)
-    return NextResponse.json({ error: "Failed to fetch lists" }, { status: 500 })
+    const message = error instanceof Error ? error.message : "Failed to fetch lists"
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
